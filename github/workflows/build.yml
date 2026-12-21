@@ -1,1 +1,624 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create project files
+        run: |
+          mkdir -p "."
+          cat > "settings.gradle.kts" << 'EOF_FILE'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "GlassClock"
+          include(":app")
+          EOF_FILE
+          mkdir -p "."
+          cat > "build.gradle.kts" << 'EOF_FILE'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF_FILE
+          mkdir -p "."
+          cat > "gradle.properties" << 'EOF_FILE'
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          android.nonTransitiveRClass=true
+          EOF_FILE
+          mkdir -p "app"
+          cat > "app/build.gradle.kts" << 'EOF_FILE'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
 
+          android {
+              namespace = "com.example.glasswidgets"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.example.glasswidgets"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF_FILE
+          mkdir -p "app/src/main"
+          cat > "app/src/main/AndroidManifest.xml" << 'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <activity
+                      android:name=".ConfigActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+                      </intent-filter>
+                  </activity>
+
+                  <receiver
+                      android:name=".ClockWidgetProvider"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/clock_widget_info" />
+                  </receiver>
+              </application>
+          </manifest>
+          EOF_FILE
+          mkdir -p "app/src/main/res/values"
+          cat > "app/src/main/res/values/strings.xml" << 'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Glass Clock</string>
+              <string name="widget_desc">ساعة زجاجية قابلة للتخصيص</string>
+          </resources>
+          EOF_FILE
+          mkdir -p "app/src/main/res/values"
+          cat > "app/src/main/res/values/colors.xml" << 'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="icon_bg">#1B2A49</color>
+          </resources>
+          EOF_FILE
+          mkdir -p "app/src/main/res/xml"
+          cat > "app/src/main/res/xml/clock_widget_info.xml" << 'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="110dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="2"
+              android:updatePeriodMillis="0"
+              android:initialLayout="@layout/widget_clock"
+              android:configure="com.example.glasswidgets.ConfigActivity"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen"
+              android:widgetFeatures="reconfigurable"
+              android:description="@string/widget_desc" />
+          EOF_FILE
+          mkdir -p "app/src/main/res/drawable"
+          cat > "app/src/main/res/drawable/glass_bg.xml" << 'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <gradient
+                  android:angle="270"
+                  android:startColor="#FF4A6FA5"
+                  android:endColor="#FFB8D4FF" />
+              <stroke
+                  android:width="1.5dp"
+                  android:color="#FFFFFFFF" />
+              <corners android:radius="28dp" />
+          </shape>
+          EOF_FILE
+          mkdir -p "app/src/main/res/drawable"
+          cat > "app/src/main/res/drawable/ic_fg.xml" << 'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#99FFFFFF"
+                  android:strokeColor="#FFFFFF"
+                  android:strokeWidth="2"
+                  android:pathData="M34,34h40a8,8 0 0 1 8,8v24a8,8 0 0 1 -8,8h-40a8,8 0 0 1 -8,-8v-24a8,8 0 0 1 8,-8z" />
+          </vector>
+          EOF_FILE
+          mkdir -p "app/src/main/res/mipmap-anydpi-v26"
+          cat > "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" << 'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/icon_bg" />
+              <foreground android:drawable="@drawable/ic_fg" />
+          </adaptive-icon>
+          EOF_FILE
+          mkdir -p "app/src/main/res/layout"
+          cat > "app/src/main/res/layout/widget_clock.xml" << 'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent">
+
+              <ImageView
+                  android:id="@+id/bg"
+                  android:layout_width="match_parent"
+                  android:layout_height="match_parent"
+                  android:scaleType="fitXY"
+                  android:src="@drawable/glass_bg" />
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="match_parent"
+                  android:gravity="center"
+                  android:orientation="vertical"
+                  android:padding="12dp">
+
+                  <TextClock
+                      android:id="@+id/time0"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:fontFamily="sans-serif-light"
+                      android:format12Hour="h:mm"
+                      android:format24Hour="HH:mm"
+                      android:includeFontPadding="false"
+                      android:textColor="#FFFFFF"
+                      android:textSize="52sp" />
+                  <TextClock
+                      android:id="@+id/time1"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:fontFamily="sans-serif-medium"
+                      android:format12Hour="h:mm"
+                      android:format24Hour="HH:mm"
+                      android:includeFontPadding="false"
+                      android:textColor="#FFFFFF"
+                      android:textSize="52sp"
+                      android:visibility="gone" />
+                  <TextClock
+                      android:id="@+id/time2"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:fontFamily="serif"
+                      android:format12Hour="h:mm"
+                      android:format24Hour="HH:mm"
+                      android:includeFontPadding="false"
+                      android:textColor="#FFFFFF"
+                      android:textSize="52sp"
+                      android:visibility="gone" />
+                  <TextClock
+                      android:id="@+id/time3"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:fontFamily="monospace"
+                      android:format12Hour="h:mm"
+                      android:format24Hour="HH:mm"
+                      android:includeFontPadding="false"
+                      android:textColor="#FFFFFF"
+                      android:textSize="52sp"
+                      android:visibility="gone" />
+
+                  <TextClock
+                      android:id="@+id/date"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:format12Hour="EEEE d MMMM"
+                      android:format24Hour="EEEE d MMMM"
+                      android:textColor="#FFFFFF"
+                      android:textSize="16sp" />
+              </LinearLayout>
+          </FrameLayout>
+          EOF_FILE
+          mkdir -p "app/src/main/java/com/example/glasswidgets"
+          cat > "app/src/main/java/com/example/glasswidgets/Prefs.kt" << 'EOF_FILE'
+          package com.example.glasswidgets
+
+          import android.content.Context
+          import android.graphics.Color
+
+          data class ClockSettings(
+              var color: Int = Color.WHITE,
+              var size: Int = 52,
+              var glass: Int = 40,
+              var font: Int = 0,
+              var h24: Boolean = false
+          )
+
+          object Prefs {
+              private const val FILE = "clock_widgets"
+
+              fun load(c: Context, id: Int): ClockSettings {
+                  val p = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+                  val d = ClockSettings()
+                  return ClockSettings(
+                      color = p.getInt("color_$id", d.color),
+                      size = p.getInt("size_$id", d.size),
+                      glass = p.getInt("glass_$id", d.glass),
+                      font = p.getInt("font_$id", d.font),
+                      h24 = p.getBoolean("h24_$id", d.h24)
+                  )
+              }
+
+              fun save(c: Context, id: Int, s: ClockSettings) {
+                  c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+                      .putInt("color_$id", s.color)
+                      .putInt("size_$id", s.size)
+                      .putInt("glass_$id", s.glass)
+                      .putInt("font_$id", s.font)
+                      .putBoolean("h24_$id", s.h24)
+                      .apply()
+              }
+
+              fun clear(c: Context, id: Int) {
+                  c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+                      .remove("color_$id").remove("size_$id").remove("glass_$id")
+                      .remove("font_$id").remove("h24_$id")
+                      .apply()
+              }
+          }
+          EOF_FILE
+          mkdir -p "app/src/main/java/com/example/glasswidgets"
+          cat > "app/src/main/java/com/example/glasswidgets/ClockWidgetProvider.kt" << 'EOF_FILE'
+          package com.example.glasswidgets
+
+          import android.app.PendingIntent
+          import android.appwidget.AppWidgetManager
+          import android.appwidget.AppWidgetProvider
+          import android.content.Context
+          import android.content.Intent
+          import android.util.TypedValue
+          import android.view.View
+          import android.widget.RemoteViews
+
+          class ClockWidgetProvider : AppWidgetProvider() {
+
+              override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+                  for (id in ids) update(context, manager, id)
+              }
+
+              override fun onDeleted(context: Context, ids: IntArray) {
+                  for (id in ids) Prefs.clear(context, id)
+              }
+
+              companion object {
+                  private val TIME_IDS = intArrayOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3)
+
+                  fun update(context: Context, manager: AppWidgetManager, id: Int) {
+                      val s = Prefs.load(context, id)
+                      val v = RemoteViews(context.packageName, R.layout.widget_clock)
+
+                      v.setInt(R.id.bg, "setImageAlpha", s.glass * 255 / 100)
+
+                      val pattern = if (s.h24) "HH:mm" else "h:mm"
+                      for ((i, tid) in TIME_IDS.withIndex()) {
+                          v.setViewVisibility(tid, if (i == s.font) View.VISIBLE else View.GONE)
+                          v.setTextColor(tid, s.color)
+                          v.setTextViewTextSize(tid, TypedValue.COMPLEX_UNIT_SP, s.size.toFloat())
+                          v.setCharSequence(tid, "setFormat12Hour", pattern)
+                          v.setCharSequence(tid, "setFormat24Hour", pattern)
+                      }
+
+                      v.setTextColor(R.id.date, s.color)
+                      val dateSize = (s.size / 3).coerceAtLeast(12)
+                      v.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_SP, dateSize.toFloat())
+
+                      val intent = Intent(context, ConfigActivity::class.java)
+                          .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                      val pi = PendingIntent.getActivity(
+                          context, id, intent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      v.setOnClickPendingIntent(R.id.root, pi)
+
+                      manager.updateAppWidget(id, v)
+                  }
+              }
+          }
+          EOF_FILE
+          mkdir -p "app/src/main/java/com/example/glasswidgets"
+          cat > "app/src/main/java/com/example/glasswidgets/MainActivity.kt" << 'EOF_FILE'
+          package com.example.glasswidgets
+
+          import android.app.Activity
+          import android.graphics.Color
+          import android.os.Bundle
+          import android.widget.TextView
+
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val tv = TextView(this)
+                  tv.text = "Glass Clock\n\nلإضافة الويدجت: اضغط مطولًا على الشاشة الرئيسية، ثم الويدجتات، ثم اختر Glass Clock.\n\nلتعديله لاحقًا: اضغط عليه مباشرة."
+                  tv.textSize = 18f
+                  tv.setTextColor(Color.WHITE)
+                  tv.setPadding(64, 160, 64, 64)
+                  tv.setBackgroundColor(Color.parseColor("#101820"))
+                  setContentView(tv)
+              }
+          }
+          EOF_FILE
+          mkdir -p "app/src/main/java/com/example/glasswidgets"
+          cat > "app/src/main/java/com/example/glasswidgets/ConfigActivity.kt" << 'EOF_FILE'
+          package com.example.glasswidgets
+
+          import android.app.Activity
+          import android.appwidget.AppWidgetManager
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.os.Bundle
+          import android.util.TypedValue
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.widget.Button
+          import android.widget.FrameLayout
+          import android.widget.LinearLayout
+          import android.widget.RadioButton
+          import android.widget.RadioGroup
+          import android.widget.ScrollView
+          import android.widget.SeekBar
+          import android.widget.Switch
+          import android.widget.TextClock
+          import android.widget.TextView
+
+          class ConfigActivity : Activity() {
+
+              private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+              private lateinit var s: ClockSettings
+              private lateinit var preview: TextClock
+              private lateinit var glassView: View
+
+              private val colors = intArrayOf(
+                  Color.WHITE,
+                  Color.parseColor("#9AD1FF"),
+                  Color.parseColor("#FF9EC4"),
+                  Color.parseColor("#FFE08A"),
+                  Color.parseColor("#9DF2B5"),
+                  Color.parseColor("#FFB27A")
+              )
+              private val fontNames = arrayOf("خفيف", "عادي", "سيريف", "أحادي")
+              private val fontFamilies = arrayOf("sans-serif-light", "sans-serif-medium", "serif", "monospace")
+
+              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setResult(RESULT_CANCELED)
+
+                  widgetId = intent?.extras?.getInt(
+                      AppWidgetManager.EXTRA_APPWIDGET_ID,
+                      AppWidgetManager.INVALID_APPWIDGET_ID
+                  ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+
+                  if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+                      finish()
+                      return
+                  }
+
+                  s = Prefs.load(this, widgetId)
+                  buildUi()
+                  refresh()
+              }
+
+              private fun label(text: String): TextView {
+                  val t = TextView(this)
+                  t.text = text
+                  t.setTextColor(Color.WHITE)
+                  t.textSize = 16f
+                  t.setPadding(0, dp(20), 0, dp(8))
+                  return t
+              }
+
+              private fun seek(max: Int, init: Int, onChange: (Int) -> Unit): SeekBar {
+                  val sb = SeekBar(this)
+                  sb.max = max
+                  sb.progress = init
+                  sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                      override fun onProgressChanged(bar: SeekBar?, p: Int, fromUser: Boolean) {
+                          onChange(p)
+                          refresh()
+                      }
+                      override fun onStartTrackingTouch(bar: SeekBar?) {}
+                      override fun onStopTrackingTouch(bar: SeekBar?) {}
+                  })
+                  return sb
+              }
+
+              private fun glassDrawable(): GradientDrawable {
+                  val g = GradientDrawable(
+                      GradientDrawable.Orientation.BOTTOM_TOP,
+                      intArrayOf(Color.parseColor("#4A6FA5"), Color.parseColor("#B8D4FF"))
+                  )
+                  g.cornerRadius = dp(24).toFloat()
+                  g.setStroke(dp(2), Color.WHITE)
+                  return g
+              }
+
+              private fun buildUi() {
+                  val match = ViewGroup.LayoutParams.MATCH_PARENT
+                  val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+
+                  val root = LinearLayout(this)
+                  root.orientation = LinearLayout.VERTICAL
+                  root.setPadding(dp(20), dp(32), dp(20), dp(32))
+
+                  val scroll = ScrollView(this)
+                  scroll.setBackgroundColor(Color.parseColor("#101820"))
+                  scroll.addView(root)
+
+                  // Preview
+                  root.addView(label("معاينة"))
+                  val box = FrameLayout(this)
+                  val boxBg = GradientDrawable(
+                      GradientDrawable.Orientation.TL_BR,
+                      intArrayOf(Color.parseColor("#1E3C72"), Color.parseColor("#2A5298"))
+                  )
+                  boxBg.cornerRadius = dp(20).toFloat()
+                  box.background = boxBg
+
+                  glassView = View(this)
+                  glassView.background = glassDrawable()
+                  val gl = FrameLayout.LayoutParams(match, match)
+                  gl.setMargins(dp(16), dp(16), dp(16), dp(16))
+                  box.addView(glassView, gl)
+
+                  preview = TextClock(this)
+                  box.addView(preview, FrameLayout.LayoutParams(wrap, wrap, Gravity.CENTER))
+                  root.addView(box, LinearLayout.LayoutParams(match, dp(170)))
+
+                  // Color
+                  root.addView(label("اللون"))
+                  val colorRow = LinearLayout(this)
+                  colorRow.orientation = LinearLayout.HORIZONTAL
+                  for (c in colors) {
+                      val dot = View(this)
+                      val d = GradientDrawable()
+                      d.shape = GradientDrawable.OVAL
+                      d.setColor(c)
+                      d.setStroke(dp(2), Color.parseColor("#66FFFFFF"))
+                      dot.background = d
+                      dot.setOnClickListener {
+                          s.color = c
+                          refresh()
+                      }
+                      val lp = LinearLayout.LayoutParams(dp(40), dp(40))
+                      lp.setMargins(0, 0, dp(12), 0)
+                      colorRow.addView(dot, lp)
+                  }
+                  root.addView(colorRow)
+
+                  // Size
+                  root.addView(label("حجم الساعة"))
+                  root.addView(seek(50, s.size - 30) { s.size = 30 + it })
+
+                  // Glass opacity
+                  root.addView(label("شفافية الزجاج"))
+                  root.addView(seek(100, s.glass) { s.glass = it })
+
+                  // Font
+                  root.addView(label("نوع الخط"))
+                  val group = RadioGroup(this)
+                  for (name in fontNames) {
+                      val rb = RadioButton(this)
+                      rb.id = View.generateViewId()
+                      rb.text = name
+                      rb.setTextColor(Color.WHITE)
+                      group.addView(rb)
+                  }
+                  group.check(group.getChildAt(s.font).id)
+                  group.setOnCheckedChangeListener { g, checkedId ->
+                      s.font = g.indexOfChild(g.findViewById(checkedId))
+                      refresh()
+                  }
+                  root.addView(group)
+
+                  // 24h
+                  val sw = Switch(this)
+                  sw.text = "نظام 24 ساعة"
+                  sw.setTextColor(Color.WHITE)
+                  sw.isChecked = s.h24
+                  sw.setOnCheckedChangeListener { _, checked ->
+                      s.h24 = checked
+                      refresh()
+                  }
+                  val swLp = LinearLayout.LayoutParams(match, wrap)
+                  swLp.topMargin = dp(16)
+                  root.addView(sw, swLp)
+
+                  // Save
+                  val save = Button(this)
+                  save.text = "حفظ"
+                  save.setOnClickListener { saveAndFinish() }
+                  val saveLp = LinearLayout.LayoutParams(match, wrap)
+                  saveLp.topMargin = dp(28)
+                  root.addView(save, saveLp)
+
+                  setContentView(scroll)
+              }
+
+              private fun refresh() {
+                  val pattern = if (s.h24) "HH:mm" else "h:mm"
+                  preview.format12Hour = pattern
+                  preview.format24Hour = pattern
+                  preview.setTextColor(s.color)
+                  preview.setTextSize(TypedValue.COMPLEX_UNIT_SP, s.size.toFloat())
+                  preview.typeface = Typeface.create(fontFamilies[s.font], Typeface.NORMAL)
+                  glassView.background.alpha = s.glass * 255 / 100
+              }
+
+              private fun saveAndFinish() {
+                  Prefs.save(this, widgetId, s)
+                  ClockWidgetProvider.update(this, AppWidgetManager.getInstance(this), widgetId)
+                  val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                  setResult(RESULT_OK, result)
+                  finish()
+              }
+          }
+          EOF_FILE
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glass-clock-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
